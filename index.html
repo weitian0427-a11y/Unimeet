@@ -719,7 +719,11 @@ function checkEmail(){
   const btn=getEl('send-btn');
   if(!inp||!btn)return;
   const v=inp.value.trim();
-  btn.disabled=!(v && /@.+\.(edu|edu\.cn)$/i.test(v));
+  const ok = v && /^[^\s@]+@[^\s@]+\.(edu|edu\.cn)$/i.test(v);
+  btn.disabled = false;
+  btn.style.opacity = '1';
+  btn.style.cursor = 'pointer';
+  btn.dataset.emailValid = ok ? '1' : '0';
 }
 
 let selectedGender='',selectedGoal='',selectedHelp='';
@@ -951,6 +955,12 @@ checkEmail();
 
     if (!email) {
       alert('请输入邮箱');
+      return;
+    }
+
+    const isEduEmail = /^[^\s@]+@[^\s@]+\.(edu|edu\.cn)$/i.test(email);
+    if (!isEduEmail) {
+      alert('请输入学校邮箱（如 .edu.cn 邮箱）');
       return;
     }
 
