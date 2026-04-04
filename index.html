@@ -685,19 +685,42 @@ select.finp option{background:#1a1226;color:#fff}
 <div class="toast" id="toast"></div>
 
 <script>
-const state={email:'',name:'',birth:'',gender:'',height:'',school:'',grade:'',major:'',wechat:'',hobby:'',goal:'',ageMin:18,ageMax:24,systemHelp:'',lookHeight:'',lookFace:'',lookVibe:'',detailDone:false,matchReady:false};
-function goTo(id){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));const el=document.getElementById(id);el.classList.add('active');window.scrollTo(0,0);updateNav(id);if(id==='pg-profile')refreshProfile();}
-function updateNav(id){const na=document.getElementById('nav-actions');if(id==='pg-land'){na.innerHTML=`<button class="btn-ghost" onclick="goTo('pg-land')">首页</button><button class="btn-ghost" onclick="goTo('pg-login')">登录</button><button class="btn-pill" onclick="goTo('pg-reg')">注册</button>`;}else if(['pg-profile','pg-detail','pg-match'].includes(id)){na.innerHTML=`<button class="btn-ghost" onclick="goTo('pg-profile')">我的档案</button><button class="btn-pill accent" onclick="goTo('pg-match')">匹配结果</button>`;}else{na.innerHTML=`<button class="btn-ghost" onclick="goTo('pg-land')">首页</button>`;}}
+const state={email:'',name:'',birth:'',gender:'',height:'',school:'',grade:'',major:'',wechat:'',hobby:'',goal:'',ageMin:18,ageMax:24,systemHelp:'',lookHeight:'',lookFace:'',lookVibe:'',detailDone:false,matchReady:false,avatarUrl:'',photos:[],redFlags:'',greenFlags:'',firstDatePreference:''};
+let currentUser=null,currentProfile=null;
+function goTo(id){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));const el=document.getElementById(id);if(!el)return;el.classList.add('active');window.scrollTo(0,0);updateNav(id);if(id==='pg-basic')fillBasicFormFromState();if(id==='pg-detail')fillDetailFormFromState();if(id==='pg-profile')refreshProfile();}
+function updateNav(id){const na=document.getElementById('nav-actions');if(!na)return;if(id==='pg-land'){na.innerHTML=`<button class="btn-ghost" onclick="goTo('pg-land')">首页</button><button class="btn-ghost" onclick="goTo('pg-login')">登录</button><button class="btn-pill" onclick="goTo('pg-reg')">注册</button>`;}else if(['pg-profile','pg-detail','pg-match'].includes(id)){na.innerHTML=`<button class="btn-ghost" onclick="goTo('pg-profile')">我的档案</button><button class="btn-pill accent" onclick="goTo('pg-match')">匹配结果</button>`;}else{na.innerHTML=`<button class="btn-ghost" onclick="goTo('pg-land')">首页</button>`;}}
 (()=>{const el=document.getElementById('cnum'),t=3847+Math.floor(Math.random()*80),d=2200,s=performance.now();const f=n=>{const p=Math.min((n-s)/d,1),e=1-Math.pow(1-p,3);el.textContent=Math.floor(e*t).toLocaleString('zh-CN');if(p<1)requestAnimationFrame(f)};setTimeout(()=>requestAnimationFrame(f),600);})();
 
-function checkLogin(){const email=document.getElementById('login-email').value.trim();const pwd=document.getElementById('login-password').value.trim();document.getElementById('login-btn').disabled=!(email&&pwd);}
-function doLogin(){state.email=document.getElementById('login-email').value.trim();state.name='小 ×× 同学';state.birth='2003-05-12';state.gender='female';state.height='165';state.school='某大学';state.grade='junior';state.major='新闻传播';state.wechat='campusdate_xx';state.hobby='电影、咖啡、散步';state.goal='know';state.ageMin=19;state.ageMax=25;state.systemHelp='balanced';state.lookHeight='比我高一点';state.lookFace='干净清爽、笑起来好看';state.lookVibe='温柔稳定、有边界感';goTo('pg-profile');showToast('登录成功，欢迎回来 ✨');}
+function getEl(id){return document.getElementById(id);}
+function getInputValue(id){const el=getEl(id);return el?el.value.trim():'';}
+function getInputNumber(id){const el=getEl(id);if(!el||el.value==='')return null;const num=Number(el.value);return Number.isNaN(num)?null:num;}
+function getAvatarFromUI(){const avatarImg=document.querySelector('#av-preview img');return avatarImg?avatarImg.src:'';}
+function getPhotoListFromUI(){const imgs=document.querySelectorAll('.photo-slot img');return Array.from(imgs).map(img=>img.src).filter(Boolean);}
+function parseDateDisplay(value){if(!value)return '—';return value;}
+function formatGrade(value){return gradeMap[value]||value||'';}
 
-function checkEmail(){const v=document.getElementById('email-inp').value;document.getElementById('send-btn').disabled=!v.endsWith('.edu.cn');}
-function sendCode(){state.email=document.getElementById('email-inp').value;document.getElementById('otp-hint').textContent='已发送至 '+state.email+'，10 分钟内有效。';buildOtp();document.getElementById('rs1').style.display='none';document.getElementById('rs2').style.display='block';document.getElementById('rsn2').classList.add('on');document.getElementById('rsl2').classList.add('on');}
-function backEmail(){document.getElementById('rs1').style.display='block';document.getElementById('rs2').style.display='none';document.getElementById('rsn2').classList.remove('on');document.getElementById('rsl2').classList.remove('on');}
-function buildOtp(){const row=document.getElementById('otp-boxes');row.innerHTML='';for(let i=0;i<6;i++){const b=document.createElement('input');b.className='ob';b.maxLength=1;b.type='text';b.inputMode='numeric';b.addEventListener('input',e=>{e.target.value=e.target.value.replace(/\D/g,'');if(e.target.value&&i<5)row.children[i+1].focus();document.getElementById('verify-btn').disabled=[...row.children].some(x=>!x.value);});b.addEventListener('keydown',e=>{if(e.key==='Backspace'&&!e.target.value&&i>0)row.children[i-1].focus()});row.appendChild(b);}setTimeout(()=>row.children[0].focus(),80);}
-function doVerify(){goTo('pg-basic');showToast('邮箱验证成功 ✓ 请完善基础信息与偏好');}
+function checkLogin(){const email=getInputValue('login-email');const pwd=getInputValue('login-password');getEl('login-btn').disabled=!(email&&pwd);}
+async function doLogin(){
+  const email=getInputValue('login-email');
+  if(!email){alert('请输入邮箱');return;}
+  const { error } = await supabaseClient.auth.signInWithOtp({
+    email,
+    options:{
+      shouldCreateUser:true,
+      emailRedirectTo:window.location.origin + window.location.pathname
+    }
+  });
+  if(error){alert('发送失败：'+error.message);return;}
+  showToast('登录链接已发送，请前往邮箱完成登录');
+}
+
+function checkEmail(){
+  const inp=getEl('schoolEmail');
+  const btn=getEl('send-btn');
+  if(!inp||!btn)return;
+  const v=inp.value.trim();
+  btn.disabled=!(v && /@.+\.(edu|edu\.cn)$/i.test(v));
+}
 
 let selectedGender='',selectedGoal='',selectedHelp='';
 function clearRadioGroup(id){const g=document.getElementById(id);if(!g)return;g.querySelectorAll('.radio-opt').forEach(r=>r.classList.remove('sel'));}
@@ -705,54 +728,151 @@ function selectGender(el,val){clearRadioGroup('gender-group');el.classList.add('
 function selectGoal(el,val){clearRadioGroup('goal-group');el.classList.add('sel');selectedGoal=val;}
 function selectHelp(el,val){clearRadioGroup('help-group');el.classList.add('sel');selectedHelp=val;}
 
+function setSelectedFromValue(groupId,val){
+  if(!val)return;
+  const group=getEl(groupId);
+  if(!group)return;
+  const target=group.querySelector(`input[value="${val}"]`);
+  if(target&&target.parentElement){
+    clearRadioGroup(groupId);
+    target.parentElement.classList.add('sel');
+  }
+}
 function updateAgeRange(changed){const minEl=document.getElementById('age-min');const maxEl=document.getElementById('age-max');const active=document.getElementById('age-range-active');let min=parseInt(minEl.value,10);let max=parseInt(maxEl.value,10);if(min>max){if(changed==='min')max=min;else min=max;}minEl.value=min;maxEl.value=max;document.getElementById('age-min-label').textContent=min+'岁';document.getElementById('age-max-label').textContent=max+'岁';document.getElementById('age-range-display').textContent=min+' - '+max+' 岁';const minAttr=parseInt(minEl.min,10);const maxAttr=parseInt(minEl.max,10);const total=maxAttr-minAttr;const left=((min-minAttr)/total)*100;const right=((max-minAttr)/total)*100;active.style.left=left+'%';active.style.width=(right-left)+'%';}
 function toggleAttractionSkip(){const skip=document.getElementById('skip-attraction').checked;const wrap=document.getElementById('attraction-fields');wrap.classList.toggle('skip-disabled',skip);}
 function checkBasic(){const ok=document.getElementById('b-name').value.trim()&&document.getElementById('b-birth').value&&selectedGender&&document.getElementById('b-school').value.trim()&&document.getElementById('b-grade').value;document.getElementById('basic-next').disabled=!ok;}
 
-function goBasicNext(){
-  state.name=document.getElementById('b-name').value.trim();
-  state.birth=document.getElementById('b-birth').value;
+function fillBasicFormFromState(){
+  if(getEl('b-name')) getEl('b-name').value=state.name||'';
+  if(getEl('b-birth')) getEl('b-birth').value=state.birth||'';
+  if(getEl('b-height')) getEl('b-height').value=state.height||'';
+  if(getEl('b-school')) getEl('b-school').value=state.school||'';
+  if(getEl('b-grade')) getEl('b-grade').value=state.grade||'';
+  if(getEl('b-major')) getEl('b-major').value=state.major||'';
+  if(getEl('b-wechat')) getEl('b-wechat').value=state.wechat||'';
+  if(getEl('b-hobby')) getEl('b-hobby').value=state.hobby||'';
+  if(getEl('b-look-height')) getEl('b-look-height').value=state.lookHeight||'';
+  if(getEl('b-look-face')) getEl('b-look-face').value=state.lookFace||'';
+  if(getEl('b-look-vibe')) getEl('b-look-vibe').value=state.lookVibe||'';
+  if(getEl('age-min')) getEl('age-min').value=state.ageMin||18;
+  if(getEl('age-max')) getEl('age-max').value=state.ageMax||24;
+  updateAgeRange('max');
+
+  selectedGender=state.gender||'';
+  selectedGoal=state.goal||'';
+  selectedHelp=state.systemHelp||'';
+  setSelectedFromValue('gender-group',selectedGender);
+  setSelectedFromValue('goal-group',selectedGoal);
+  setSelectedFromValue('help-group',selectedHelp);
+
+  const skip = !(state.systemHelp || state.lookHeight || state.lookFace || state.lookVibe);
+  if(getEl('skip-attraction')) getEl('skip-attraction').checked=skip;
+  toggleAttractionSkip();
+
+  if(state.avatarUrl&&getEl('av-preview')){
+    getEl('av-preview').innerHTML=`<img src="${state.avatarUrl}" style="width:64px;height:64px;border-radius:50%;object-fit:cover"/>`;
+  }
+
+  if(Array.isArray(state.photos)&&state.photos.length){
+    const slots=document.querySelectorAll('.photo-slot');
+    slots.forEach((slot,idx)=>{
+      const src=state.photos[idx];
+      if(src){
+        slot.innerHTML=`<img src="${src}" alt="photo${idx+1}"><input type="file" accept="image/*" style="display:none" onchange="previewPhotoSlot(this.parentElement,${idx+1})">`;
+      }
+    });
+  }
+
+  checkBasic();
+}
+
+function fillDetailFormFromState(){
+  if(getEl('d-red')) getEl('d-red').value=state.redFlags||'';
+  if(getEl('d-green')) getEl('d-green').value=state.greenFlags||'';
+  if(getEl('d-first')) getEl('d-first').value=state.firstDatePreference||'';
+  checkDetail();
+}
+
+async function goBasicNext(){
+  state.name=getInputValue('b-name');
+  state.birth=getEl('b-birth')?getEl('b-birth').value:'';
   state.gender=selectedGender;
-  state.height=document.getElementById('b-height').value;
-  state.school=document.getElementById('b-school').value.trim();
-  state.grade=document.getElementById('b-grade').value;
-  state.major=document.getElementById('b-major').value.trim();
-  state.wechat=document.getElementById('b-wechat').value.trim();
-  state.hobby=document.getElementById('b-hobby').value.trim();
+  state.height=getInputValue('b-height');
+  state.school=getInputValue('b-school');
+  state.grade=getEl('b-grade')?getEl('b-grade').value:'';
+  state.major=getInputValue('b-major');
+  state.wechat=getInputValue('b-wechat');
+  state.hobby=getInputValue('b-hobby');
   state.goal=selectedGoal;
-  state.ageMin=parseInt(document.getElementById('age-min').value,10);
-  state.ageMax=parseInt(document.getElementById('age-max').value,10);
+  state.ageMin=parseInt(getEl('age-min').value,10);
+  state.ageMax=parseInt(getEl('age-max').value,10);
+  state.avatarUrl=getAvatarFromUI();
+  state.photos=getPhotoListFromUI();
+
   if(!document.getElementById('skip-attraction').checked){
     state.systemHelp=selectedHelp;
-    state.lookHeight=document.getElementById('b-look-height').value.trim();
-    state.lookFace=document.getElementById('b-look-face').value.trim();
-    state.lookVibe=document.getElementById('b-look-vibe').value.trim();
+    state.lookHeight=getInputValue('b-look-height');
+    state.lookFace=getInputValue('b-look-face');
+    state.lookVibe=getInputValue('b-look-vibe');
   }else{
     state.systemHelp='';
     state.lookHeight='';
     state.lookFace='';
     state.lookVibe='';
   }
-  goTo('pg-profile');
-  showToast('资料已保存，已进入个人主页 🎉');
+
+  try{
+    await upsertMyProfile({
+      questionnaire_completed:false,
+      name:state.name||null,
+      gender:state.gender||null,
+      birth:state.birth||null,
+      height:state.height?Number(state.height):null,
+      school:state.school||null,
+      grade:state.grade||null,
+      major:state.major||null,
+      wechat:state.wechat||null,
+      relationship_status:null,
+      match_goal:state.goal||null,
+      system_help:state.systemHelp||null,
+      age_min:Number.isFinite(state.ageMin)?state.ageMin:null,
+      age_max:Number.isFinite(state.ageMax)?state.ageMax:null,
+      appearance_preference:state.lookHeight||null,
+      face_preference:state.lookFace||null,
+      vibe_preference:state.lookVibe||null,
+      hobbies:state.hobby||null,
+      avatar_url:state.avatarUrl||null,
+      photos:Array.isArray(state.photos)?state.photos:[]
+    });
+    goTo('pg-profile');
+    showToast('资料已保存，已进入个人主页 🎉');
+  }catch(err){
+    console.error(err);
+  }
 }
 
-function previewAvatar(inp){if(!inp.files||!inp.files[0])return;const r=new FileReader();r.onload=e=>{const p=document.getElementById('av-preview');p.innerHTML=`<img src="${e.target.result}" style="width:64px;height:64px;border-radius:50%;object-fit:cover"/>`;};r.readAsDataURL(inp.files[0]);}
-function previewPhotoSlot(label,idx){const inp=label.querySelector('input[type=file]');if(!inp||!inp.files||!inp.files[0])return;const r=new FileReader();r.onload=e=>{label.innerHTML=`<img src="${e.target.result}" alt="photo${idx}"><input type="file" accept="image/*" style="display:none" onchange="previewPhotoSlot(this.parentElement,${idx})">`;};r.readAsDataURL(inp.files[0]);}
+function previewAvatar(inp){if(!inp.files||!inp.files[0])return;const r=new FileReader();r.onload=e=>{state.avatarUrl=e.target.result;const p=document.getElementById('av-preview');p.innerHTML=`<img src="${e.target.result}" style="width:64px;height:64px;border-radius:50%;object-fit:cover"/>`;};r.readAsDataURL(inp.files[0]);}
+function previewPhotoSlot(label,idx){const inp=label.querySelector('input[type=file]');if(!inp||!inp.files||!inp.files[0])return;const r=new FileReader();r.onload=e=>{const src=e.target.result;state.photos[idx-1]=src;label.innerHTML=`<img src="${src}" alt="photo${idx}"><input type="file" accept="image/*" style="display:none" onchange="previewPhotoSlot(this.parentElement,${idx})">`;};r.readAsDataURL(inp.files[0]);}
 
 const gradeMap={freshman:'大一',sophomore:'大二',junior:'大三',senior:'大四',postgrad:'研究生',phd:'博士'};
 const genderMap={female:'👧 女生',male:'👦 男生',other:'🌈 其他'};
 
 function refreshProfile(){
   if(!state.name)return;
-
   document.getElementById('prof-name').textContent=state.name;
   document.getElementById('prof-school').textContent=(state.school||'学校')+(state.grade?' · '+(gradeMap[state.grade]||state.grade):'');
   document.getElementById('ptag-gender').textContent=genderMap[state.gender]||'-';
-  document.getElementById('inf-birth').textContent=state.birth||'—';
+  document.getElementById('inf-birth').textContent=parseDateDisplay(state.birth);
   document.getElementById('inf-height').textContent=state.height?state.height+'cm':'—';
   document.getElementById('inf-major').textContent=state.major||'—';
   document.getElementById('inf-hobby').textContent=state.hobby||'—';
+
+  const avatarWrap=document.getElementById('prof-avatar');
+  if(state.avatarUrl){
+    avatarWrap.innerHTML=`<img src="${state.avatarUrl}" style="width:64px;height:64px;border-radius:50%;object-fit:cover"/>`;
+  }else{
+    avatarWrap.textContent='🌸';
+  }
 
   const pct=state.detailDone?100:50;
   document.getElementById('prog-pct').textContent=pct+'%';
@@ -775,11 +895,30 @@ function refreshProfile(){
 }
 
 function checkDetail(){const ok=document.getElementById('d-red').value.trim()&&document.getElementById('d-green').value.trim()&&document.getElementById('d-first').value.trim();document.getElementById('detail-save').disabled=!ok;}
-function saveDetail(){state.detailDone=true;state.matchReady=true;goTo('pg-profile');showToast('资料已完善，等待本周匹配结果 ✨');}
+async function saveDetail(){
+  state.redFlags=getInputValue('d-red');
+  state.greenFlags=getInputValue('d-green');
+  state.firstDatePreference=getInputValue('d-first');
+  state.detailDone=true;
+  state.matchReady=true;
+  try{
+    await upsertMyProfile({
+      questionnaire_completed:true,
+      red_flags:state.redFlags||null,
+      green_flags:state.greenFlags||null,
+      first_date_preference:state.firstDatePreference||null
+    });
+    goTo('pg-profile');
+    showToast('资料已完善，等待本周匹配结果 ✨');
+  }catch(err){
+    console.error(err);
+  }
+}
 function showToast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2800);}
 function shareInvite(){if(navigator.share){navigator.share({title:'优你觅',text:'加入优你觅，找到你的同频校友！',url:location.href})}else{showToast('邀请链接已复制 🔗')}}
 
 updateAgeRange('max');
+checkEmail();
 </script>
 
 <!-- Supabase SDK -->
@@ -790,6 +929,22 @@ updateAgeRange('max');
   const SUPABASE_KEY = 'sb_publishable_M8AJtzMgwG4yUEdJUYLw_A_1S5VuZY8';
 
   const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  function resetRegStep() {
+    const rs1 = document.getElementById('rs1');
+    const rs2 = document.getElementById('rs2');
+    if (rs1) rs1.style.display = 'block';
+    if (rs2) rs2.style.display = 'none';
+
+    const rsn1 = document.getElementById('rsn1');
+    const rsn2 = document.getElementById('rsn2');
+    const rsl1 = document.getElementById('rsl1');
+    const rsl2 = document.getElementById('rsl2');
+    if (rsn1) rsn1.classList.add('on');
+    if (rsl1) rsl1.classList.add('on');
+    if (rsn2) rsn2.classList.remove('on');
+    if (rsl2) rsl2.classList.remove('on');
+  }
 
   async function sendCode() {
     const email = document.getElementById('schoolEmail')?.value?.trim();
@@ -802,18 +957,21 @@ updateAgeRange('max');
     const { error } = await supabaseClient.auth.signInWithOtp({
       email,
       options: {
-        shouldCreateUser: true
+        shouldCreateUser: true,
+        emailRedirectTo: window.location.origin + window.location.pathname
       }
     });
 
     if (error) {
       if (error.message && error.message.toLowerCase().includes('rate limit')) {
         alert('发送太频繁了，请 1 分钟后再试。');
-        } else {
+      } else {
         alert('发送失败：' + error.message);
-      } 
+      }
       return;
     }
+
+    state.email = email;
 
     const hint = document.getElementById('otp-hint');
     if (hint) {
@@ -838,24 +996,167 @@ updateAgeRange('max');
   }
 
   async function verifyCode() {
+    const { data } = await supabaseClient.auth.getSession();
+    if (data?.session?.user) {
+      await routeByAuthStatus();
+      return;
+    }
     alert('请前往邮箱，点击邮件中的登录链接完成登录。');
   }
 
   function backEmail() {
-    const rs1 = document.getElementById('rs1');
-    const rs2 = document.getElementById('rs2');
-    if (rs1) rs1.style.display = 'block';
-    if (rs2) rs2.style.display = 'none';
-
-    const rsn1 = document.getElementById('rsn1');
-    const rsn2 = document.getElementById('rsn2');
-    const rsl1 = document.getElementById('rsl1');
-    const rsl2 = document.getElementById('rsl2');
-    if (rsn1) rsn1.classList.add('on');
-    if (rsl1) rsl1.classList.add('on');
-    if (rsn2) rsn2.classList.remove('on');
-    if (rsl2) rsl2.classList.remove('on');
+    resetRegStep();
   }
+
+  async function getCurrentUser() {
+    const { data, error } = await supabaseClient.auth.getUser();
+    if (error) {
+      console.error('getUser error:', error);
+      return null;
+    }
+    return data.user || null;
+  }
+
+  async function getMyProfile(userId) {
+    const { data, error } = await supabaseClient
+      .from('profiles')
+      .select('*')
+      .eq('id', userId)
+      .maybeSingle();
+
+    if (error) {
+      console.error('getMyProfile error:', error);
+      throw error;
+    }
+    return data;
+  }
+
+  function hydrateStateFromProfile(profile) {
+    state.email = profile?.email || state.email || '';
+    state.name = profile?.name || '';
+    state.birth = profile?.birth || '';
+    state.gender = profile?.gender || '';
+    state.height = profile?.height || '';
+    state.school = profile?.school || '';
+    state.grade = profile?.grade || '';
+    state.major = profile?.major || '';
+    state.wechat = profile?.wechat || '';
+    state.hobby = profile?.hobbies || '';
+    state.goal = profile?.match_goal || '';
+    state.ageMin = profile?.age_min || 18;
+    state.ageMax = profile?.age_max || 24;
+    state.systemHelp = profile?.system_help || '';
+    state.lookHeight = profile?.appearance_preference || '';
+    state.lookFace = profile?.face_preference || '';
+    state.lookVibe = profile?.vibe_preference || '';
+    state.avatarUrl = profile?.avatar_url || '';
+    state.photos = Array.isArray(profile?.photos) ? profile.photos : [];
+    state.redFlags = profile?.red_flags || '';
+    state.greenFlags = profile?.green_flags || '';
+    state.firstDatePreference = profile?.first_date_preference || '';
+    state.detailDone = !!profile?.questionnaire_completed;
+    state.matchReady = !!profile?.questionnaire_completed;
+
+    selectedGender = state.gender || '';
+    selectedGoal = state.goal || '';
+    selectedHelp = state.systemHelp || '';
+  }
+
+  async function upsertMyProfile(payload) {
+    const user = await getCurrentUser();
+    if (!user) {
+      alert('请先完成邮箱登录');
+      throw new Error('No authenticated user');
+    }
+
+    const finalPayload = {
+      id: user.id,
+      email: user.email,
+      ...payload
+    };
+
+    const { data, error } = await supabaseClient
+      .from('profiles')
+      .upsert(finalPayload, { onConflict: 'id' })
+      .select()
+      .single();
+
+    if (error) {
+      console.error('upsertMyProfile error:', error);
+      alert('资料保存失败：' + error.message);
+      throw error;
+    }
+
+    currentProfile = data;
+    hydrateStateFromProfile(data);
+    return data;
+  }
+
+  async function routeByAuthStatus() {
+    try {
+      const user = await getCurrentUser();
+      currentUser = user;
+
+      if (!user) {
+        goTo('pg-land');
+        return;
+      }
+
+      state.email = user.email || '';
+
+      const profile = await getMyProfile(user.id);
+      currentProfile = profile;
+
+      if (!profile) {
+        goTo('pg-basic');
+        return;
+      }
+
+      hydrateStateFromProfile(profile);
+
+      if (!profile.questionnaire_completed) {
+        goTo('pg-basic');
+        return;
+      }
+
+      goTo('pg-profile');
+    } catch (err) {
+      console.error('routeByAuthStatus error:', err);
+      goTo('pg-land');
+    }
+  }
+
+  async function initAuthRouting() {
+    try {
+      const { data } = await supabaseClient.auth.getSession();
+      if (data?.session?.user) {
+        await routeByAuthStatus();
+      }
+    } catch (err) {
+      console.error(err);
+    }
+
+    supabaseClient.auth.onAuthStateChange(async (event, session) => {
+      console.log('auth event:', event);
+
+      if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED') {
+        currentUser = session?.user || null;
+        await routeByAuthStatus();
+      }
+
+      if (event === 'SIGNED_OUT') {
+        currentUser = null;
+        currentProfile = null;
+        goTo('pg-land');
+      }
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', async () => {
+    checkEmail();
+    checkLogin();
+    await initAuthRouting();
+  });
 </script>
 
 </body>

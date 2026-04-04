@@ -431,21 +431,20 @@ select.finp option{background:#1a1226;color:#fff}
     <div class="reg-steps">
       <div class="rsn on" id="rsn1">1</div><div class="rsl on" id="rsl1">邮箱</div>
       <div class="rdash"></div>
-      <div class="rsn" id="rsn2">2</div><div class="rsl" id="rsl2">验证码</div>
+      <div class="rsn" id="rsn2">2</div><div class="rsl" id="rsl2">邮箱确认</div>
     </div>
     <div id="rs1">
       <div class="reg-h">创建账号</div>
       <div class="reg-s">用学校邮箱注册，开始寻找你的同频之人。</div>
       <div class="fl">学校邮箱</div>
-      <input class="fi" id="email-inp" type="email" placeholder="yourname@school.edu.cn" oninput="checkEmail()"/>
-      <button class="rb" id="send-btn" onclick="sendCode()" disabled>发送验证码</button>
+      <input class="fi" id="schoolEmail" type="email" placeholder="yourname@school.edu.cn" oninput="checkEmail()" />
+      <button class="rb" id="send-btn" onclick="sendCode()">发送登录链接</button>
       <div class="rsw">已有账号？<span onclick="goTo('pg-login')">立即登录</span></div>
     </div>
     <div id="rs2" style="display:none">
-      <div class="reg-h">输入验证码</div>
-      <div class="reg-s" id="otp-hint">验证码已发送，10 分钟内有效。</div>
-      <div class="otp-row" id="otp-boxes"></div>
-      <button class="rb" id="verify-btn" onclick="doVerify()" disabled>验证并继续</button>
+      <div class="reg-h">前往邮箱完成登录</div>
+      <div class="reg-s" id="otp-hint">登录链接已发送，请去邮箱点击完成登录。</div>
+      <button class="rb" id="verify-btn" onclick="verifyCode()">我已打开邮箱</button>
       <div class="rsw"><span onclick="backEmail()">← 重新输入邮箱</span></div>
     </div>
   </div>
@@ -782,5 +781,82 @@ function shareInvite(){if(navigator.share){navigator.share({title:'优你觅',te
 
 updateAgeRange('max');
 </script>
+
+<!-- Supabase SDK -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script>
+  const SUPABASE_URL = 'https://hmlejcmhsouhsneuesjs.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_M8AJtzMgwG4yUEdJUYLw_A_1S5VuZY8';
+
+  const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  async function sendCode() {
+    const email = document.getElementById('schoolEmail')?.value?.trim();
+
+    if (!email) {
+      alert('请输入邮箱');
+      return;
+    }
+
+    const { error } = await supabaseClient.auth.signInWithOtp({
+      email,
+      options: {
+        shouldCreateUser: true
+      }
+    });
+
+    if (error) {
+      if (error.message && error.message.toLowerCase().includes('rate limit')) {
+        alert('发送太频繁了，请 1 分钟后再试。');
+        } else {
+        alert('发送失败：' + error.message);
+      } 
+      return;
+    }
+
+    const hint = document.getElementById('otp-hint');
+    if (hint) {
+      hint.textContent = `登录链接已发送到 ${email}，请前往邮箱点击完成登录。`;
+    }
+
+    const rs1 = document.getElementById('rs1');
+    const rs2 = document.getElementById('rs2');
+    if (rs1) rs1.style.display = 'none';
+    if (rs2) rs2.style.display = 'block';
+
+    const rsn1 = document.getElementById('rsn1');
+    const rsn2 = document.getElementById('rsn2');
+    const rsl1 = document.getElementById('rsl1');
+    const rsl2 = document.getElementById('rsl2');
+    if (rsn1) rsn1.classList.remove('on');
+    if (rsl1) rsl1.classList.remove('on');
+    if (rsn2) rsn2.classList.add('on');
+    if (rsl2) rsl2.classList.add('on');
+
+    alert('登录链接已发送，请去邮箱点击登录');
+  }
+
+  async function verifyCode() {
+    alert('请前往邮箱，点击邮件中的登录链接完成登录。');
+  }
+
+  function backEmail() {
+    const rs1 = document.getElementById('rs1');
+    const rs2 = document.getElementById('rs2');
+    if (rs1) rs1.style.display = 'block';
+    if (rs2) rs2.style.display = 'none';
+
+    const rsn1 = document.getElementById('rsn1');
+    const rsn2 = document.getElementById('rsn2');
+    const rsl1 = document.getElementById('rsl1');
+    const rsl2 = document.getElementById('rsl2');
+    if (rsn1) rsn1.classList.add('on');
+    if (rsl1) rsl1.classList.add('on');
+    if (rsn2) rsn2.classList.remove('on');
+    if (rsl2) rsl2.classList.remove('on');
+  }
+</script>
+
 </body>
 </html>
