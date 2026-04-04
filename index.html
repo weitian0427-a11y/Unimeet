@@ -1026,7 +1026,7 @@ checkEmail();
 
     if (error) {
       console.error('getMyProfile error:', error);
-      throw error;
+      return null;
     }
     return data;
   }
@@ -1122,16 +1122,17 @@ checkEmail();
       goTo('pg-profile');
     } catch (err) {
       console.error('routeByAuthStatus error:', err);
+      if (currentUser) {
+        goTo('pg-basic');
+        return;
+      }
       goTo('pg-land');
     }
   }
 
   async function initAuthRouting() {
     try {
-      const { data } = await supabaseClient.auth.getSession();
-      if (data?.session?.user) {
-        await routeByAuthStatus();
-      }
+      await routeByAuthStatus();
     } catch (err) {
       console.error(err);
     }
@@ -1141,7 +1142,9 @@ checkEmail();
 
       if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED') {
         currentUser = session?.user || null;
-        await routeByAuthStatus();
+        setTimeout(() => {
+          routeByAuthStatus();
+        }, 150);
       }
 
       if (event === 'SIGNED_OUT') {
