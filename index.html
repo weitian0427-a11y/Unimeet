@@ -437,15 +437,15 @@ select.finp option{background:#1a1226;color:#fff}
       <div class="reg-h">创建账号</div>
       <div class="reg-s">用学校邮箱注册，开始寻找你的同频之人。</div>
       <div class="fl">学校邮箱</div>
-      <input class="fi" id="email-inp" type="email" placeholder="yourname@school.edu.cn" oninput="checkEmail()"/>
-      <button class="rb" id="send-btn" onclick="sendCode()" disabled>发送验证码</button>
+      <input class="fi" id="schoolEmail" type="email" placeholder="yourname@school.edu.cn" oninput="checkEmail()" />
+      <button class="rb" id="send-btn" onclick="sendCode()">发送验证码</button>
       <div class="rsw">已有账号？<span onclick="goTo('pg-login')">立即登录</span></div>
     </div>
     <div id="rs2" style="display:none">
       <div class="reg-h">输入验证码</div>
       <div class="reg-s" id="otp-hint">验证码已发送，10 分钟内有效。</div>
-      <div class="otp-row" id="otp-boxes"></div>
-      <button class="rb" id="verify-btn" onclick="doVerify()" disabled>验证并继续</button>
+      <input class="fi" id="emailCode" type="text" placeholder="请输入邮箱验证码" />
+      <button class="rb" id="verify-btn" onclick="verifyCode()">验证并继续</button>
       <div class="rsw"><span onclick="backEmail()">← 重新输入邮箱</span></div>
     </div>
   </div>
@@ -782,5 +782,51 @@ function shareInvite(){if(navigator.share){navigator.share({title:'优你觅',te
 
 updateAgeRange('max');
 </script>
+
+<!-- Supabase SDK -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script>
+  const SUPABASE_URL = 'https://hmlejcmhsouhsneuesjs.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_M8AJtzMgwG4yUEdJUYLw_A_1S5VuZY8';
+
+  const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  // 发送验证码
+  async function sendCode() {
+    const email = document.getElementById('schoolEmail')?.value;
+
+    if (!email) {
+      alert('请输入邮箱');
+      return;
+    }
+
+    const { error } = await supabaseClient.auth.signInWithOtp({ email });
+
+    if (error) alert(error.message);
+    else alert('验证码已发送');
+  }
+
+  // 验证验证码
+  async function verifyCode() {
+    const email = document.getElementById('schoolEmail')?.value;
+    const code = document.getElementById('emailCode')?.value;
+
+    if (!email || !code) {
+      alert('请输入完整信息');
+      return;
+    }
+
+    const { error } = await supabaseClient.auth.verifyOtp({
+      email,
+      token: code,
+      type: 'email'
+    });
+
+    if (error) alert(error.message);
+    else alert('登录成功 🎉');
+  }
+</script>
+
 </body>
 </html>
