@@ -719,11 +719,7 @@ function checkEmail(){
   const btn=getEl('send-btn');
   if(!inp||!btn)return;
   const v=inp.value.trim();
-  const ok = v && /^[^\s@]+@[^\s@]+\.(edu|edu\.cn)$/i.test(v);
-  btn.disabled = false;
-  btn.style.opacity = '1';
-  btn.style.cursor = 'pointer';
-  btn.dataset.emailValid = ok ? '1' : '0';
+  btn.disabled=!v;
 }
 
 let selectedGender='',selectedGoal='',selectedHelp='';
@@ -958,12 +954,6 @@ checkEmail();
       return;
     }
 
-    const isEduEmail = /^[^\s@]+@[^\s@]+\.(edu|edu\.cn)$/i.test(email);
-    if (!isEduEmail) {
-      alert('请输入学校邮箱（如 .edu.cn 邮箱）');
-      return;
-    }
-
     const { error } = await supabaseClient.auth.signInWithOtp({
       email,
       options: {
@@ -1163,7 +1153,8 @@ checkEmail();
   }
 
   document.addEventListener('DOMContentLoaded', async () => {
-    checkEmail();
+    const btn = document.getElementById('send-btn');
+    if (btn) btn.disabled = false;
     checkLogin();
     await initAuthRouting();
   });
