@@ -807,7 +807,11 @@ updateAgeRange('max');
     });
 
     if (error) {
-      alert('发送失败：' + error.message);
+      if (error.message && error.message.toLowerCase().includes('rate limit')) {
+        alert('发送太频繁了，请 1 分钟后再试。');
+        } else {
+        alert('发送失败：' + error.message);
+      } 
       return;
     }
 
